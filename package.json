@@ -1,0 +1,15 @@
+
+{
+  "name": "techos-evellyn",
+  "version": "1.0.0",
+  "description": "Sistema TechOS - Gestão de Ordens de Serviço",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test src/tests/OrdemServico.test.js"
+  },
+  "dependencies": {
+    "toastify-js": "^1.12.0"
+  }
+}
