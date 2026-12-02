@@ -1,846 +1,927 @@
-import OrdemServicoController from "../../src/controllers/OrdemServicoController.js";
-import StatusBadge from "../../src/views/componentes/StatusBadge.js";
-import UserCard from "../../src/views/componentes/UserCard.js";
-/* =====================================
-   INICIALIZAÇÃO
-===================================== */
+/* =========================================
+   TECHOS - SISTEMA DE ORDENS DE SERVIÇO
+   Integração com API REST
+   Tema: Preto e Verde
+========================================= */
 
-const controller = new OrdemServicoController();
+const API = "http://localhost:3000/api";
 
-const formulario = document.getElementById("formOrdem");
-const tabela = document.getElementById("tabelaOrdens");
-const areaUsuarios = document.getElementById("listaUsuarios");
-
-const campoPesquisa = document.getElementById("pesquisaOrdem");
-const filtroStatus = document.getElementById("filtroStatus");
-
-const painelEdicao = document.getElementById("painelEdicao");
-const formularioEdicao = document.getElementById("formEdicao");
-const botaoCancelarEdicao = document.getElementById("cancelarEdicao");
-
-const modalExcluir = document.getElementById("modalExcluir");
-const botaoCancelarExclusao = document.getElementById("cancelarExclusao");
-const botaoConfirmarExclusao = document.getElementById("confirmarExclusao");
-
-const modalDetalhes = document.getElementById("modalDetalhes");
-const conteudoDetalhes = document.getElementById("conteudoDetalhes");
-const botaoFecharDetalhes = document.getElementById("fecharDetalhes");
-
-const CHAVE_ORDENS = "techos_ordens";
-const CHAVE_USUARIOS = "techos_usuarios";
-
-const usuariosCadastrados = new Map();
+let clientes = [];
+let tecnicos = [];
+let equipamentos = [];
+let ordens = [];
 
 let ordemSelecionadaParaExcluir = null;
 
-/* =====================================
-   NOTIFICAÇÕES TOASTIFY
-===================================== */
+/* =========================================
+   ELEMENTOS E NOTIFICAÇÕES
+========================================= */
 
-function mostrarNotificacao(titulo, mensagem, tipo = "sucesso") {
-    Toastify({
-        text: `${tipo === "erro" ? "⚠️" : "✓"} ${titulo}: ${mensagem}`,
-        duration: 3500,
-        gravity: "top",
-        position: "right",
-        close: true,
-        stopOnFocus: true,
-
-        style: {
-            background: tipo === "erro"
-                ? "linear-gradient(to right, #7F1D1D, #B91C1C)"
-                : "linear-gradient(to right, #14532D, #16A34A)",
-
-            color: "#F0FDF4",
-            border: "1px solid #4ADE80",
-            borderRadius: "10px",
-            fontFamily: "Arial, sans-serif",
-            fontWeight: "600"
-        }
-    }).showToast();
+function elemento(id) {
+    return document.getElementById(id);
 }
 
-/* =====================================
-   SALVAR DADOS
-===================================== */
-
-function salvarDados() {
-    try {
-        const ordens = controller.listarOrdens().map(ordem => ({
-            id: ordem.id,
-
-            cliente: {
-                id: ordem.cliente.id,
-                nome: ordem.cliente.nome,
-                email: ordem.cliente.email,
-                telefone: ordem.cliente.telefone
-            },
-
-            tecnico: {
-                id: ordem.tecnico.id,
-                nome: ordem.tecnico.nome,
-                email: ordem.tecnico.email,
-                especialidade: ordem.tecnico.especialidade
-            },
-
-            descricao: ordem.descricao,
-            status: ordem.status,
-            dataCriacao: ordem.dataCriacao
-        }));
-
-        localStorage.setItem(
-            CHAVE_ORDENS,
-            JSON.stringify(ordens)
-        );
-
-        localStorage.setItem(
-            CHAVE_USUARIOS,
-            JSON.stringify(Array.from(usuariosCadastrados.entries()))
-        );
-
-        return true;
-
-    } catch (erro) {
-        console.error("Erro ao salvar dados:", erro);
-
-        mostrarNotificacao(
-            "Erro ao salvar",
-            "Não foi possível salvar os dados neste navegador.",
-            "erro"
-        );
-
-        return false;
-    }
+function escapar(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[caractere]);
 }
 
-/* =====================================
-   CARREGAR DADOS
-===================================== */
+function notificar(mensagem, tipo = "sucesso") {
+    const aviso = document.createElement("div");
 
-function carregarDados() {
-    try {
-        const usuariosSalvos = JSON.parse(
-            localStorage.getItem(CHAVE_USUARIOS) || "[]"
-        );
+    aviso.textContent = mensagem;
 
-        const ordensSalvas = JSON.parse(
-            localStorage.getItem(CHAVE_ORDENS) || "[]"
-        );
-
-        if (
-            !Array.isArray(usuariosSalvos) ||
-            !Array.isArray(ordensSalvas)
-        ) {
-            throw new Error("Os dados salvos estão em formato inválido.");
-        }
-
-        // Recupera os usuários cadastrados.
-
-        usuariosSalvos.forEach(item => {
-            if (Array.isArray(item) && item.length === 2) {
-                usuariosCadastrados.set(item[0], item[1]);
-            }
-        });
-
-        // Recupera as ordens de serviço.
-
-        ordensSalvas.forEach(dados => {
-            if (
-                !dados.cliente ||
-                !dados.tecnico ||
-                !dados.descricao
-            ) {
-                return;
-            }
-
-            const ordem = controller.criarOrdem({
-                cliente: dados.cliente,
-                tecnico: dados.tecnico,
-                descricao: dados.descricao
-            });
-
-            // Restaura o ID original.
-
-            if (dados.id !== undefined && dados.id !== null) {
-                ordem.id = Number(dados.id);
-
-                controller.gerenciador.proximoId = Math.max(
-                    controller.gerenciador.proximoId,
-                    ordem.id + 1
-                );
-            }
-
-            // Restaura a data.
-
-            if (dados.dataCriacao) {
-                ordem.dataCriacao = new Date(dados.dataCriacao);
-            }
-
-            // Restaura o status.
-
-            if (dados.status && dados.status !== "ABERTA") {
-                ordem.atualizarStatus(dados.status);
-            }
-
-            // Garante que os usuários apareçam na listagem.
-
-            usuariosCadastrados.set(
-                `cliente-${ordem.cliente.id}`,
-                {
-                    ...ordem.cliente.exibirDados(),
-                    tipo: "Cliente"
-                }
-            );
-
-            usuariosCadastrados.set(
-                `tecnico-${ordem.tecnico.id}`,
-                {
-                    ...ordem.tecnico.exibirDados(),
-                    tipo: "Técnico"
-                }
-            );
-        });
-
-        console.log("Dados recuperados com sucesso!");
-        console.log("Ordens recuperadas:", controller.listarOrdens().length);
-
-    } catch (erro) {
-        console.error("Erro ao carregar dados:", erro);
-
-        mostrarNotificacao(
-            "Erro ao carregar",
-            "Não foi possível recuperar os dados salvos.",
-            "erro"
-        );
-    }
-}
-
-/* =====================================
-   INDICADORES
-===================================== */
-
-function atualizarIndicadores() {
-    const ordens = controller.listarOrdens();
-
-    document.getElementById("totalOrdens").textContent = ordens.length;
-
-    document.getElementById("ordensAbertas").textContent =
-        ordens.filter(ordem => ordem.status === "ABERTA").length;
-
-    document.getElementById("ordensAndamento").textContent =
-        ordens.filter(ordem => ordem.status === "EM ANDAMENTO").length;
-
-    document.getElementById("ordensConcluidas").textContent =
-        ordens.filter(ordem => ordem.status === "CONCLUÍDA").length;
-}
-
-/* =====================================
-   ABRIR FORMULÁRIO DE EDIÇÃO
-===================================== */
-
-function abrirFormularioEdicao(id) {
-    const ordem = controller.buscarOrdem(id);
-
-    if (!ordem) {
-        mostrarNotificacao(
-            "Ordem não encontrada",
-            "Não foi possível localizar essa ordem de serviço.",
-            "erro"
-        );
-
-        return;
-    }
-
-    document.getElementById("edicaoId").value = ordem.id;
-
-    document.getElementById("edicaoClienteNome").value =
-        ordem.cliente.nome;
-
-    document.getElementById("edicaoClienteEmail").value =
-        ordem.cliente.email;
-
-    document.getElementById("edicaoClienteTelefone").value =
-        ordem.cliente.telefone;
-
-    document.getElementById("edicaoTecnicoNome").value =
-        ordem.tecnico.nome;
-
-    document.getElementById("edicaoTecnicoEmail").value =
-        ordem.tecnico.email;
-
-    document.getElementById("edicaoTecnicoEspecialidade").value =
-        ordem.tecnico.especialidade;
-
-    document.getElementById("edicaoDescricao").value =
-        ordem.descricao;
-
-    painelEdicao.hidden = false;
-
-    painelEdicao.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
+    Object.assign(aviso.style, {
+        position: "fixed",
+        top: "20px",
+        right: "20px",
+        zIndex: "99999",
+        padding: "15px 22px",
+        borderRadius: "10px",
+        background: tipo === "erro" ? "#dc2626" : "#16a34a",
+        color: "#ffffff",
+        fontWeight: "bold",
+        boxShadow: "0 5px 20px rgba(0,0,0,.3)",
+        maxWidth: "350px"
     });
 
-    document.getElementById("edicaoClienteNome").focus();
+    document.body.appendChild(aviso);
+
+    setTimeout(() => aviso.remove(), 3500);
 }
 
-/* =====================================
-   CANCELAR EDIÇÃO
-===================================== */
+/* =========================================
+   REQUISIÇÕES À API
+========================================= */
 
-function cancelarEdicao() {
-    formularioEdicao.reset();
-    painelEdicao.hidden = true;
-}
+async function requisicaoAPI(endpoint, metodo = "GET", dados = null) {
+    const configuracao = {
+        method: metodo,
+        headers: {
+            "Content-Type": "application/json"
+        }
+    };
 
-botaoCancelarEdicao.addEventListener("click", cancelarEdicao);
+    if (dados !== null) {
+        configuracao.body = JSON.stringify(dados);
+    }
 
-/* =====================================
-   SALVAR EDIÇÃO
-===================================== */
+    const resposta = await fetch(`${API}${endpoint}`, configuracao);
 
-formularioEdicao.addEventListener("submit", evento => {
-    evento.preventDefault();
+    let resultado;
 
     try {
-        const id = Number(
-            document.getElementById("edicaoId").value
-        );
-
-        const ordemAtual = controller.buscarOrdem(id);
-
-        if (!ordemAtual) {
-            throw new Error("Ordem de serviço não encontrada.");
-        }
-
-        const dadosCliente = {
-            id: ordemAtual.cliente.id,
-            nome: document.getElementById("edicaoClienteNome").value.trim(),
-            email: document.getElementById("edicaoClienteEmail").value.trim(),
-            telefone: document.getElementById("edicaoClienteTelefone").value.trim()
-        };
-
-        const dadosTecnico = {
-            id: ordemAtual.tecnico.id,
-            nome: document.getElementById("edicaoTecnicoNome").value.trim(),
-            email: document.getElementById("edicaoTecnicoEmail").value.trim(),
-            especialidade: document.getElementById("edicaoTecnicoEspecialidade").value.trim()
-        };
-
-        const descricao = document.getElementById("edicaoDescricao").value.trim();
-
-        if (
-            !dadosCliente.nome ||
-            !dadosCliente.email ||
-            !dadosCliente.telefone ||
-            !dadosTecnico.nome ||
-            !dadosTecnico.email ||
-            !dadosTecnico.especialidade ||
-            !descricao
-        ) {
-            mostrarNotificacao(
-                "Campos obrigatórios",
-                "Preencha todos os campos antes de salvar.",
-                "erro"
-            );
-
-            return;
-        }
-
-        controller.editarOrdem(id, {
-            cliente: dadosCliente,
-            tecnico: dadosTecnico,
-            descricao
-        });
-
-        usuariosCadastrados.set(
-            `cliente-${dadosCliente.id}`,
-            {
-                ...dadosCliente,
-                tipo: "Cliente"
-            }
-        );
-
-        usuariosCadastrados.set(
-            `tecnico-${dadosTecnico.id}`,
-            {
-                ...dadosTecnico,
-                tipo: "Técnico"
-            }
-        );
-
-        const salvou = salvarDados();
-
-        cancelarEdicao();
-
-        renderizarOrdens();
-        atualizarIndicadores();
-        renderizarUsuarios();
-
-        if (salvou) {
-            mostrarNotificacao(
-                "Alterações salvas!",
-                `Ordem #${id} atualizada com sucesso.`
-            );
-        }
-
-    } catch (erro) {
-        mostrarNotificacao(
-            "Erro ao editar",
-            erro.message,
-            "erro"
-        );
+        resultado = await resposta.json();
+    } catch {
+        throw new Error("A API retornou uma resposta inválida.");
     }
-});
 
-/* =====================================
-   DETALHES DA ORDEM
-===================================== */
+    if (!resposta.ok || resultado.sucesso === false) {
+        throw new Error(resultado.mensagem || "Erro na comunicação com a API.");
+    }
 
-function adicionarInformacaoDetalhe(rotulo, valor) {
-    const item = document.createElement("div");
-    item.className = "detalhe-item";
-
-    const titulo = document.createElement("strong");
-    titulo.textContent = rotulo;
-
-    const texto = document.createElement("span");
-    texto.textContent = valor || "Não informado";
-
-    item.appendChild(titulo);
-    item.appendChild(texto);
-
-    conteudoDetalhes.appendChild(item);
+    return resultado.dados;
 }
 
-function abrirModalDetalhes(id) {
-    const ordem = controller.buscarOrdem(id);
+/* =========================================
+   NAVEGAÇÃO
+========================================= */
 
-    if (!ordem) {
-        mostrarNotificacao(
-            "Ordem não encontrada",
-            "Não foi possível localizar essa ordem de serviço.",
-            "erro"
-        );
+function configurarNavegacao() {
+    document.querySelectorAll(".nav-link").forEach(botao => {
+        botao.addEventListener("click", () => {
+            const destino = botao.dataset.secao;
 
+            document.querySelectorAll(".nav-link").forEach(item => {
+                item.classList.remove("ativo");
+            });
+
+            document.querySelectorAll(".secao").forEach(secao => {
+                secao.classList.remove("ativa");
+            });
+
+            botao.classList.add("ativo");
+
+            const secaoDestino = elemento(destino);
+
+            if (secaoDestino) {
+                secaoDestino.classList.add("ativa");
+            }
+
+            if (destino === "ordens") {
+                renderizarOrdens();
+            }
+        });
+    });
+}
+
+/* =========================================
+   CLIENTES
+========================================= */
+
+async function carregarClientes() {
+    clientes = await requisicaoAPI("/usuarios/clientes");
+
+    renderizarClientes();
+    preencherSeletoresClientes();
+}
+
+function renderizarClientes() {
+    const lista = elemento("listaClientes");
+
+    if (!lista) return;
+
+    if (clientes.length === 0) {
+        lista.innerHTML = "<p>Nenhum cliente cadastrado.</p>";
         return;
     }
 
-    conteudoDetalhes.innerHTML = "";
+    lista.innerHTML = clientes.map(cliente => `
+        <article class="card-usuario">
+            <h3>${escapar(cliente.nome)}</h3>
+            <p><strong>CPF/CNPJ:</strong> ${escapar(cliente.cpfCnpj)}</p>
+            <p><strong>E-mail:</strong> ${escapar(cliente.email)}</p>
+            <p><strong>Telefone:</strong> ${escapar(cliente.telefone)}</p>
+            <p><strong>Endereço:</strong> ${escapar(cliente.endereco)}</p>
+        </article>
+    `).join("");
+}
 
-    const dataCriacao = ordem.dataCriacao
-        ? new Date(ordem.dataCriacao).toLocaleString("pt-BR")
-        : "Não informada";
+function preencherSeletoresClientes() {
+    const seletores = [
+        "equipamentoCliente",
+        "ordemCliente",
+        "edicaoCliente"
+    ];
 
-    adicionarInformacaoDetalhe("Número da ordem", `#${ordem.id}`);
-    adicionarInformacaoDetalhe("Cliente", ordem.cliente.nome);
-    adicionarInformacaoDetalhe("E-mail do cliente", ordem.cliente.email);
-    adicionarInformacaoDetalhe("Telefone do cliente", ordem.cliente.telefone);
-    adicionarInformacaoDetalhe("Técnico responsável", ordem.tecnico.nome);
-    adicionarInformacaoDetalhe("E-mail do técnico", ordem.tecnico.email);
+    seletores.forEach(id => {
+        const select = elemento(id);
 
-    adicionarInformacaoDetalhe(
-        "Especialidade do técnico",
-        ordem.tecnico.especialidade
+        if (!select) return;
+
+        const valorAnterior = select.value;
+
+        select.innerHTML = `
+            <option value="">Selecione um cliente</option>
+            ${clientes.map(cliente => `
+                <option value="${cliente.id}">
+                    ${escapar(cliente.nome)}
+                </option>
+            `).join("")}
+        `;
+
+        if (clientes.some(cliente => String(cliente.id) === valorAnterior)) {
+            select.value = valorAnterior;
+        }
+    });
+}
+
+async function cadastrarCliente(evento) {
+    evento.preventDefault();
+
+    const dados = {
+        nome: elemento("clienteNome").value.trim(),
+        cpfCnpj: elemento("clienteCpfCnpj").value.trim(),
+        telefone: elemento("clienteTelefone").value.trim(),
+        email: elemento("clienteEmail").value.trim(),
+        endereco: elemento("clienteEndereco").value.trim()
+    };
+
+    try {
+        await requisicaoAPI("/usuarios/clientes", "POST", dados);
+
+        elemento("formCliente").reset();
+
+        await carregarClientes();
+
+        notificar("Cliente cadastrado com sucesso!");
+    } catch (erro) {
+        notificar(erro.message, "erro");
+    }
+}
+
+/* =========================================
+   TÉCNICOS
+========================================= */
+
+async function carregarTecnicos() {
+    tecnicos = await requisicaoAPI("/usuarios/tecnicos");
+
+    renderizarTecnicos();
+    preencherSeletoresTecnicos();
+}
+
+function renderizarTecnicos() {
+    const lista = elemento("listaTecnicos");
+
+    if (!lista) return;
+
+    if (tecnicos.length === 0) {
+        lista.innerHTML = "<p>Nenhum técnico cadastrado.</p>";
+        return;
+    }
+
+    lista.innerHTML = tecnicos.map(tecnico => `
+        <article class="card-usuario">
+            <h3>${escapar(tecnico.nome)}</h3>
+            <p><strong>E-mail:</strong> ${escapar(tecnico.email)}</p>
+            <p><strong>Especialidade:</strong> ${escapar(tecnico.especialidade)}</p>
+        </article>
+    `).join("");
+}
+
+function preencherSeletoresTecnicos() {
+    const seletores = [
+        "ordemTecnico",
+        "edicaoTecnico"
+    ];
+
+    seletores.forEach(id => {
+        const select = elemento(id);
+
+        if (!select) return;
+
+        const valorAnterior = select.value;
+
+        select.innerHTML = `
+            <option value="">Selecione um técnico</option>
+            ${tecnicos.map(tecnico => `
+                <option value="${tecnico.id}">
+                    ${escapar(tecnico.nome)}
+                </option>
+            `).join("")}
+        `;
+
+        if (tecnicos.some(tecnico => String(tecnico.id) === valorAnterior)) {
+            select.value = valorAnterior;
+        }
+    });
+}
+
+async function cadastrarTecnico(evento) {
+    evento.preventDefault();
+
+    const dados = {
+        nome: elemento("tecnicoNome").value.trim(),
+        email: elemento("tecnicoEmail").value.trim(),
+        especialidade: elemento("tecnicoEspecialidade").value.trim()
+    };
+
+    try {
+        await requisicaoAPI("/usuarios/tecnicos", "POST", dados);
+
+        elemento("formTecnico").reset();
+
+        await carregarTecnicos();
+
+        notificar("Técnico cadastrado com sucesso!");
+    } catch (erro) {
+        notificar(erro.message, "erro");
+    }
+}
+
+/* =========================================
+   EQUIPAMENTOS
+========================================= */
+
+async function carregarEquipamentos() {
+    equipamentos = await requisicaoAPI("/equipamentos");
+
+    renderizarEquipamentos();
+}
+
+function renderizarEquipamentos() {
+    const lista = elemento("listaEquipamentos");
+
+    if (!lista) return;
+
+    if (equipamentos.length === 0) {
+        lista.innerHTML = "<p>Nenhum equipamento cadastrado.</p>";
+        return;
+    }
+
+    lista.innerHTML = equipamentos.map(equipamento => {
+        const cliente = clientes.find(
+            item => Number(item.id) === Number(equipamento.clienteId)
+        );
+
+        return `
+            <article class="card-usuario">
+                <h3>${escapar(equipamento.tipo)}</h3>
+                <p><strong>Marca:</strong> ${escapar(equipamento.marca)}</p>
+                <p><strong>Modelo:</strong> ${escapar(equipamento.modelo)}</p>
+                <p><strong>Série:</strong> ${escapar(equipamento.numeroSerie)}</p>
+                <p><strong>Cliente:</strong> ${escapar(cliente?.nome || "Não encontrado")}</p>
+            </article>
+        `;
+    }).join("");
+}
+
+function preencherEquipamentos(clienteId, seletorId) {
+    const select = elemento(seletorId);
+
+    if (!select) return;
+
+    const equipamentosDoCliente = equipamentos.filter(
+        equipamento => Number(equipamento.clienteId) === Number(clienteId)
     );
 
-    adicionarInformacaoDetalhe("Descrição do serviço", ordem.descricao);
-    adicionarInformacaoDetalhe("Status atual", ordem.status);
-    adicionarInformacaoDetalhe("Data de criação", dataCriacao);
+    select.innerHTML = `
+        <option value="">Selecione um equipamento</option>
+        ${equipamentosDoCliente.map(equipamento => `
+            <option value="${equipamento.id}">
+                ${escapar(equipamento.tipo)} - ${escapar(equipamento.marca)}
+                ${escapar(equipamento.modelo)}
+            </option>
+        `).join("")}
+    `;
 
-    modalDetalhes.classList.add("ativo");
-    botaoFecharDetalhes.focus();
-}
+    select.disabled = equipamentosDoCliente.length === 0;
 
-function fecharModalDetalhes() {
-    modalDetalhes.classList.remove("ativo");
-}
-
-botaoFecharDetalhes.addEventListener("click", fecharModalDetalhes);
-
-modalDetalhes.addEventListener("click", evento => {
-    if (evento.target === modalDetalhes) {
-        fecharModalDetalhes();
+    if (equipamentosDoCliente.length === 0) {
+        select.innerHTML = `
+            <option value="">Nenhum equipamento para este cliente</option>
+        `;
     }
-});
+}
 
-/* =====================================
-   PESQUISAR E FILTRAR ORDENS
-===================================== */
+async function cadastrarEquipamento(evento) {
+    evento.preventDefault();
+
+    const dados = {
+        clienteId: Number(elemento("equipamentoCliente").value),
+        tipo: elemento("equipamentoTipo").value.trim(),
+        marca: elemento("equipamentoMarca").value.trim(),
+        modelo: elemento("equipamentoModelo").value.trim(),
+        numeroSerie: elemento("equipamentoSerie").value.trim()
+    };
+
+    try {
+        await requisicaoAPI("/equipamentos", "POST", dados);
+
+        elemento("formEquipamento").reset();
+
+        await carregarEquipamentos();
+
+        notificar("Equipamento cadastrado com sucesso!");
+    } catch (erro) {
+        notificar(erro.message, "erro");
+    }
+}
+
+/* =========================================
+   ORDENS DE SERVIÇO
+========================================= */
+
+async function carregarOrdens() {
+    ordens = await requisicaoAPI("/os");
+
+    renderizarOrdens();
+    atualizarIndicadores();
+}
+
+function nomeCliente(ordem) {
+    return ordem.cliente?.nome || "Cliente não informado";
+}
+
+function nomeTecnico(ordem) {
+    return ordem.tecnico?.nome || "Técnico não informado";
+}
+
+function nomeEquipamento(ordem) {
+    const equipamento = ordem.equipamento;
+
+    if (!equipamento) return "Não informado";
+
+    return `${equipamento.tipo || ""} ${equipamento.marca || ""} ${equipamento.modelo || ""}`.trim();
+}
+
+function classeStatus(status) {
+    if (status === "CONCLUÍDA") return "status-concluida";
+    if (status === "EM ANDAMENTO") return "status-andamento";
+
+    return "status-aberta";
+}
+
+function atualizarIndicadores() {
+    const total = ordens.length;
+
+    const abertas = ordens.filter(
+        ordem => ordem.status === "ABERTA"
+    ).length;
+
+    const andamento = ordens.filter(
+        ordem => ordem.status === "EM ANDAMENTO"
+    ).length;
+
+    const concluidas = ordens.filter(
+        ordem => ordem.status === "CONCLUÍDA"
+    ).length;
+
+    elemento("totalOrdens").textContent = total;
+    elemento("ordensAbertas").textContent = abertas;
+    elemento("ordensAndamento").textContent = andamento;
+    elemento("ordensConcluidas").textContent = concluidas;
+}
 
 function renderizarOrdens() {
-    const ordens = controller.listarOrdens();
+    const tabela = elemento("tabelaOrdens");
 
-    const pesquisa = campoPesquisa
-        ? campoPesquisa.value.trim().toLocaleLowerCase("pt-BR")
-        : "";
+    if (!tabela) return;
 
-    const statusSelecionado = filtroStatus
-        ? filtroStatus.value
-        : "TODOS";
+    const pesquisa = elemento("pesquisaOrdem").value.toLowerCase().trim();
+    const filtro = elemento("filtroStatus").value;
 
-    const ordensFiltradas = ordens.filter(ordem => {
+    const filtradas = ordens.filter(ordem => {
         const texto = [
             ordem.id,
-            ordem.cliente.nome,
-            ordem.tecnico.nome,
-            ordem.descricao,
-            ordem.status
-        ].join(" ").toLocaleLowerCase("pt-BR");
+            nomeCliente(ordem),
+            nomeTecnico(ordem),
+            nomeEquipamento(ordem),
+            ordem.descricao
+        ].join(" ").toLowerCase();
 
         const correspondePesquisa = texto.includes(pesquisa);
-
-        const correspondeStatus =
-            statusSelecionado === "TODOS" ||
-            ordem.status === statusSelecionado;
+        const correspondeStatus = !filtro || ordem.status === filtro;
 
         return correspondePesquisa && correspondeStatus;
     });
 
-    tabela.innerHTML = "";
+    if (filtradas.length === 0) {
+        tabela.innerHTML = `
+            <tr>
+                <td colspan="7">Nenhuma ordem encontrada.</td>
+            </tr>
+        `;
 
-    const mensagemTabela = document.getElementById("mensagemTabela");
-
-    if (mensagemTabela) {
-        mensagemTabela.style.display =
-            ordensFiltradas.length === 0 ? "block" : "none";
-
-        mensagemTabela.textContent = ordens.length === 0
-            ? "Nenhuma ordem de serviço cadastrada."
-            : "Nenhuma ordem encontrada com esses filtros.";
-    }
-
-    ordensFiltradas.forEach(ordem => {
-        const linha = document.createElement("tr");
-
-        const dados = [
-            ordem.id,
-            ordem.cliente.nome,
-            ordem.tecnico.nome,
-            ordem.descricao
-        ];
-
-        dados.forEach(valor => {
-            const celula = document.createElement("td");
-            celula.textContent = valor;
-            linha.appendChild(celula);
-        });
-
-        const celulaStatus = document.createElement("td");
-        celulaStatus.appendChild(StatusBadge(ordem.status));
-        linha.appendChild(celulaStatus);
-
-        const celulaAcoes = document.createElement("td");
-
-        // DETALHES
-
-        const botaoDetalhes = document.createElement("button");
-        botaoDetalhes.type = "button";
-        botaoDetalhes.className = "botao-detalhes-linha";
-        botaoDetalhes.textContent = "Detalhes";
-
-        botaoDetalhes.addEventListener("click", () => {
-            abrirModalDetalhes(ordem.id);
-        });
-
-        // EDITAR
-
-        const botaoEditar = document.createElement("button");
-        botaoEditar.type = "button";
-        botaoEditar.className = "botao-editar-linha";
-        botaoEditar.textContent = "Editar";
-
-        botaoEditar.addEventListener("click", () => {
-            abrirFormularioEdicao(ordem.id);
-        });
-
-        // STATUS
-
-        const botaoStatus = document.createElement("button");
-        botaoStatus.type = "button";
-        botaoStatus.className = "botao-status";
-
-        botaoStatus.textContent =
-            ordem.status === "CONCLUÍDA"
-                ? "Concluída"
-                : "Avançar status";
-
-        botaoStatus.disabled = ordem.status === "CONCLUÍDA";
-
-        botaoStatus.addEventListener("click", () => {
-            try {
-                if (ordem.status === "ABERTA") {
-                    controller.atualizarStatus(
-                        ordem.id,
-                        "EM ANDAMENTO"
-                    );
-
-                } else if (ordem.status === "EM ANDAMENTO") {
-                    controller.atualizarStatus(
-                        ordem.id,
-                        "CONCLUÍDA"
-                    );
-                }
-
-                salvarDados();
-                renderizarOrdens();
-                atualizarIndicadores();
-
-                mostrarNotificacao(
-                    "Status atualizado!",
-                    `Ordem #${ordem.id} atualizada com sucesso.`
-                );
-
-            } catch (erro) {
-                mostrarNotificacao(
-                    "Erro",
-                    erro.message,
-                    "erro"
-                );
-            }
-        });
-
-        // EXCLUIR
-
-        const botaoExcluir = document.createElement("button");
-        botaoExcluir.type = "button";
-        botaoExcluir.className = "botao-excluir-linha";
-        botaoExcluir.textContent = "Excluir";
-
-        botaoExcluir.addEventListener("click", () => {
-            abrirModalExclusao(ordem.id);
-        });
-
-        celulaAcoes.appendChild(botaoDetalhes);
-        celulaAcoes.appendChild(botaoEditar);
-        celulaAcoes.appendChild(botaoStatus);
-        celulaAcoes.appendChild(botaoExcluir);
-
-        linha.appendChild(celulaAcoes);
-        tabela.appendChild(linha);
-    });
-}
-
-/* =====================================
-   EVENTOS DE PESQUISA E FILTRO
-===================================== */
-
-if (campoPesquisa) {
-    campoPesquisa.addEventListener("input", renderizarOrdens);
-}
-
-if (filtroStatus) {
-    filtroStatus.addEventListener("change", renderizarOrdens);
-}
-
-/* =====================================
-   LISTAR CLIENTES E TÉCNICOS
-===================================== */
-
-function renderizarUsuarios() {
-    areaUsuarios.innerHTML = "";
-
-    const usuarios = Array.from(usuariosCadastrados.values());
-
-    const mensagemUsuarios = document.getElementById("mensagemUsuarios");
-
-    if (mensagemUsuarios) {
-        mensagemUsuarios.style.display =
-            usuarios.length === 0 ? "block" : "none";
-    }
-
-    usuarios.forEach(usuario => {
-        areaUsuarios.appendChild(UserCard(usuario));
-    });
-}
-
-/* =====================================
-   MODAL DE EXCLUSÃO
-===================================== */
-
-function abrirModalExclusao(id) {
-    ordemSelecionadaParaExcluir = id;
-
-    modalExcluir.classList.add("ativo");
-
-    botaoCancelarExclusao.focus();
-}
-
-function fecharModalExclusao() {
-    modalExcluir.classList.remove("ativo");
-
-    ordemSelecionadaParaExcluir = null;
-}
-
-botaoCancelarExclusao.addEventListener("click", fecharModalExclusao);
-
-botaoConfirmarExclusao.addEventListener("click", () => {
-    if (ordemSelecionadaParaExcluir === null) {
+        elemento("mensagemTabela").textContent = "";
         return;
     }
 
-    const id = ordemSelecionadaParaExcluir;
+    elemento("mensagemTabela").textContent = "";
 
-    try {
-        controller.excluirOrdem(id);
+    tabela.innerHTML = filtradas.map(ordem => `
+        <tr>
+            <td>#${escapar(ordem.id)}</td>
 
-        fecharModalExclusao();
+            <td>${escapar(nomeCliente(ordem))}</td>
 
-        const salvou = salvarDados();
+            <td>${escapar(nomeEquipamento(ordem))}</td>
 
-        renderizarOrdens();
-        atualizarIndicadores();
-        renderizarUsuarios();
+            <td>${escapar(nomeTecnico(ordem))}</td>
 
-        if (salvou) {
-            mostrarNotificacao(
-                "Ordem excluída!",
-                `A ordem #${id} foi removida com sucesso.`
-            );
-        }
+            <td>${escapar(ordem.prioridade || "NORMAL")}</td>
 
-    } catch (erro) {
-        fecharModalExclusao();
+            <td>
+                <span class="status-badge ${classeStatus(ordem.status)}">
+                    ${escapar(ordem.status)}
+                </span>
+            </td>
 
-        mostrarNotificacao(
-            "Erro ao excluir",
-            erro.message,
-            "erro"
-        );
-    }
-});
+            <td>
+                <div class="acoes-tabela">
+                    <button type="button" data-acao="detalhes"
+                        data-id="${ordem.id}">Detalhes</button>
 
-modalExcluir.addEventListener("click", evento => {
-    if (evento.target === modalExcluir) {
-        fecharModalExclusao();
-    }
-});
+                    <button type="button" data-acao="editar"
+                        data-id="${ordem.id}">Editar</button>
 
-/* =====================================
-   TECLA ESCAPE
-===================================== */
+                    <button type="button" data-acao="status"
+                        data-id="${ordem.id}">Avançar</button>
 
-document.addEventListener("keydown", evento => {
-    if (
-        evento.key === "Escape" &&
-        modalExcluir.classList.contains("ativo")
-    ) {
-        fecharModalExclusao();
-    }
+                    <button type="button" data-acao="excluir"
+                        data-id="${ordem.id}">Excluir</button>
+                </div>
+            </td>
+        </tr>
+    `).join("");
+}
 
-    if (
-        evento.key === "Escape" &&
-        modalDetalhes.classList.contains("ativo")
-    ) {
-        fecharModalDetalhes();
-    }
-
-    if (
-        evento.key === "Escape" &&
-        !painelEdicao.hidden
-    ) {
-        cancelarEdicao();
-    }
-});
-
-/* =====================================
-   CADASTRAR ORDEM
-===================================== */
-
-formulario.addEventListener("submit", evento => {
+async function cadastrarOrdem(evento) {
     evento.preventDefault();
 
+    const dados = {
+        clienteId: Number(elemento("ordemCliente").value),
+        equipamentoId: Number(elemento("ordemEquipamento").value),
+        tecnicoId: Number(elemento("ordemTecnico").value),
+        prioridade: elemento("ordemPrioridade").value,
+        valor: Number(elemento("ordemValor").value),
+        descricao: elemento("ordemDescricao").value.trim()
+    };
+
     try {
-        const dadosCliente = {
-            id: Date.now(),
-            nome: document.getElementById("clienteNome").value.trim(),
-            email: document.getElementById("clienteEmail").value.trim(),
-            telefone: document.getElementById("clienteTelefone").value.trim()
-        };
+        await requisicaoAPI("/os", "POST", dados);
 
-        const dadosTecnico = {
-            id: Date.now() + 1,
-            nome: document.getElementById("tecnicoNome").value.trim(),
-            email: document.getElementById("tecnicoEmail").value.trim(),
-            especialidade: document.getElementById("tecnicoEspecialidade").value.trim()
-        };
+        elemento("formOrdem").reset();
 
-        const descricao = document.getElementById("descricao").value.trim();
+        elemento("ordemEquipamento").innerHTML = `
+            <option value="">Selecione primeiro um cliente</option>
+        `;
 
-        if (
-            !dadosCliente.nome ||
-            !dadosCliente.email ||
-            !dadosCliente.telefone ||
-            !dadosTecnico.nome ||
-            !dadosTecnico.email ||
-            !dadosTecnico.especialidade ||
-            !descricao
-        ) {
-            mostrarNotificacao(
-                "Campos obrigatórios",
-                "Preencha todos os campos antes de cadastrar.",
-                "erro"
-            );
+        elemento("ordemEquipamento").disabled = true;
 
-            return;
-        }
+        await carregarOrdens();
 
-        const ordem = controller.criarOrdem({
-            cliente: dadosCliente,
-            tecnico: dadosTecnico,
-            descricao
+        notificar("Ordem de serviço criada com sucesso!");
+
+        abrirSecao("ordens");
+    } catch (erro) {
+        notificar(erro.message, "erro");
+    }
+}
+
+/* =========================================
+   ATUALIZAÇÃO DE STATUS
+========================================= */
+
+async function avancarStatus(id) {
+    const ordem = ordens.find(item => Number(item.id) === Number(id));
+
+    if (!ordem) return;
+
+    let novoStatus;
+
+    if (ordem.status === "ABERTA") {
+        novoStatus = "EM ANDAMENTO";
+    } else if (ordem.status === "EM ANDAMENTO") {
+        novoStatus = "CONCLUÍDA";
+    } else {
+        notificar("Esta ordem já foi concluída.", "erro");
+        return;
+    }
+
+    try {
+        await requisicaoAPI(`/os/${id}`, "PUT", {
+            status: novoStatus
         });
 
-        usuariosCadastrados.set(
-            `cliente-${dadosCliente.id}`,
-            {
-                ...dadosCliente,
-                tipo: "Cliente"
-            }
+        await carregarOrdens();
+
+        notificar(`Ordem atualizada para ${novoStatus}!`);
+    } catch (erro) {
+        notificar(erro.message, "erro");
+    }
+}
+
+/* =========================================
+   EDIÇÃO DE ORDEM
+========================================= */
+
+function abrirEdicao(id) {
+    const ordem = ordens.find(item => Number(item.id) === Number(id));
+
+    if (!ordem) return;
+
+    elemento("edicaoId").value = ordem.id;
+    elemento("edicaoCliente").value = ordem.cliente.id;
+
+    preencherEquipamentos(
+        ordem.cliente.id,
+        "edicaoEquipamento"
+    );
+
+    elemento("edicaoEquipamento").value = ordem.equipamento.id;
+    elemento("edicaoTecnico").value = ordem.tecnico.id;
+    elemento("edicaoPrioridade").value = ordem.prioridade || "NORMAL";
+    elemento("edicaoValor").value = ordem.valor ?? 0;
+    elemento("edicaoDescricao").value = ordem.descricao || "";
+
+    elemento("modalEdicao").classList.add("aberto");
+}
+
+async function salvarEdicao(evento) {
+    evento.preventDefault();
+
+    const id = elemento("edicaoId").value;
+
+    const dados = {
+        clienteId: Number(elemento("edicaoCliente").value),
+        equipamentoId: Number(elemento("edicaoEquipamento").value),
+        tecnicoId: Number(elemento("edicaoTecnico").value),
+        prioridade: elemento("edicaoPrioridade").value,
+        valor: Number(elemento("edicaoValor").value),
+        descricao: elemento("edicaoDescricao").value.trim()
+    };
+
+    try {
+        await requisicaoAPI(`/os/${id}`, "PUT", dados);
+
+        elemento("modalEdicao").classList.remove("aberto");
+
+        await carregarOrdens();
+
+        notificar("Ordem editada com sucesso!");
+    } catch (erro) {
+        notificar(erro.message, "erro");
+    }
+}
+
+/* =========================================
+   DETALHES E HISTÓRICO
+========================================= */
+
+function abrirDetalhes(id) {
+    const ordem = ordens.find(item => Number(item.id) === Number(id));
+
+    if (!ordem) return;
+
+    const historico = Array.isArray(ordem.historico)
+        ? ordem.historico
+        : [];
+
+    elemento("conteudoDetalhes").innerHTML = `
+        <div class="detalhes-ordem">
+            <h3>Ordem #${escapar(ordem.id)}</h3>
+
+            <p><strong>Cliente:</strong> ${escapar(nomeCliente(ordem))}</p>
+            <p><strong>Técnico:</strong> ${escapar(nomeTecnico(ordem))}</p>
+            <p><strong>Equipamento:</strong> ${escapar(nomeEquipamento(ordem))}</p>
+            <p><strong>Prioridade:</strong> ${escapar(ordem.prioridade)}</p>
+            <p><strong>Valor:</strong> R$ ${Number(ordem.valor || 0).toFixed(2)}</p>
+            <p><strong>Status:</strong> ${escapar(ordem.status)}</p>
+            <p><strong>Defeito relatado:</strong> ${escapar(ordem.defeitoRelatado || ordem.descricao)}</p>
+
+            <hr>
+
+            <h3>Diagnóstico</h3>
+            <p>${escapar(ordem.diagnostico || "Ainda não informado.")}</p>
+
+            <textarea id="novoDiagnostico"
+                placeholder="Digite o diagnóstico..."></textarea>
+
+            <button type="button"
+                data-acao="diagnostico"
+                data-id="${ordem.id}">
+                Salvar diagnóstico
+            </button>
+
+            <hr>
+
+            <h3>Solução aplicada</h3>
+            <p>${escapar(ordem.solucaoAplicada || "Ainda não informada.")}</p>
+
+            <textarea id="novaSolucao"
+                placeholder="Descreva a solução aplicada..."></textarea>
+
+            <button type="button"
+                data-acao="solucao"
+                data-id="${ordem.id}">
+                Salvar solução
+            </button>
+
+            <hr>
+
+            <h3>Histórico da ordem</h3>
+
+            ${historico.length ? historico.map(item => `
+                <div class="item-historico">
+                    <p>${escapar(item.descricao)}</p>
+                    <small>
+                        ${item.data ? escapar(new Date(item.data).toLocaleString("pt-BR")) : ""}
+                    </small>
+                </div>
+            `).join("") : "<p>Sem histórico registrado.</p>"}
+        </div>
+    `;
+
+    elemento("modalDetalhes").classList.add("aberto");
+}
+
+async function salvarDiagnostico(id) {
+    const diagnostico = elemento("novoDiagnostico").value.trim();
+
+    if (!diagnostico) {
+        notificar("Informe o diagnóstico.", "erro");
+        return;
+    }
+
+    try {
+        await requisicaoAPI(`/os/${id}/diagnostico`, "PATCH", {
+            diagnostico
+        });
+
+        await carregarOrdens();
+        abrirDetalhes(id);
+
+        notificar("Diagnóstico atualizado!");
+    } catch (erro) {
+        notificar(erro.message, "erro");
+    }
+}
+
+async function salvarSolucao(id) {
+    const solucao = elemento("novaSolucao").value.trim();
+
+    if (!solucao) {
+        notificar("Informe a solução aplicada.", "erro");
+        return;
+    }
+
+    try {
+        await requisicaoAPI(`/os/${id}/solucao`, "PATCH", {
+            solucao
+        });
+
+        await carregarOrdens();
+        abrirDetalhes(id);
+
+        notificar("Solução atualizada!");
+    } catch (erro) {
+        notificar(erro.message, "erro");
+    }
+}
+
+/* =========================================
+   EXCLUSÃO DE ORDEM
+========================================= */
+
+function solicitarExclusao(id) {
+    ordemSelecionadaParaExcluir = id;
+
+    elemento("modalExcluir").classList.add("aberto");
+}
+
+async function confirmarExclusao() {
+    if (!ordemSelecionadaParaExcluir) return;
+
+    try {
+        await requisicaoAPI(
+            `/os/${ordemSelecionadaParaExcluir}`,
+            "DELETE"
         );
 
-        usuariosCadastrados.set(
-            `tecnico-${dadosTecnico.id}`,
-            {
-                ...dadosTecnico,
-                tipo: "Técnico"
-            }
+        elemento("modalExcluir").classList.remove("aberto");
+
+        ordemSelecionadaParaExcluir = null;
+
+        await carregarOrdens();
+
+        notificar("Ordem excluída com sucesso!");
+    } catch (erro) {
+        notificar(erro.message, "erro");
+    }
+}
+
+/* =========================================
+   ABRIR SEÇÕES
+========================================= */
+
+function abrirSecao(id) {
+    document.querySelectorAll(".nav-link").forEach(botao => {
+        botao.classList.toggle(
+            "ativo",
+            botao.dataset.secao === id
         );
+    });
 
-        const salvou = salvarDados();
+    document.querySelectorAll(".secao").forEach(secao => {
+        secao.classList.toggle("ativa", secao.id === id);
+    });
+}
 
-        formulario.reset();
+/* =========================================
+   EVENTOS
+========================================= */
 
-        renderizarOrdens();
-        atualizarIndicadores();
-        renderizarUsuarios();
+function configurarEventos() {
+    elemento("formCliente").addEventListener(
+        "submit",
+        cadastrarCliente
+    );
 
-        if (salvou) {
-            mostrarNotificacao(
-                "Cadastro realizado!",
-                `Ordem #${ordem.id} cadastrada e salva com sucesso.`
-            );
+    elemento("formTecnico").addEventListener(
+        "submit",
+        cadastrarTecnico
+    );
+
+    elemento("formEquipamento").addEventListener(
+        "submit",
+        cadastrarEquipamento
+    );
+
+    elemento("formOrdem").addEventListener(
+        "submit",
+        cadastrarOrdem
+    );
+
+    elemento("formEdicao").addEventListener(
+        "submit",
+        salvarEdicao
+    );
+
+    elemento("pesquisaOrdem").addEventListener(
+        "input",
+        renderizarOrdens
+    );
+
+    elemento("filtroStatus").addEventListener(
+        "change",
+        renderizarOrdens
+    );
+
+    elemento("ordemCliente").addEventListener("change", evento => {
+        preencherEquipamentos(
+            evento.target.value,
+            "ordemEquipamento"
+        );
+    });
+
+    elemento("edicaoCliente").addEventListener("change", evento => {
+        preencherEquipamentos(
+            evento.target.value,
+            "edicaoEquipamento"
+        );
+    });
+
+    elemento("tabelaOrdens").addEventListener("click", evento => {
+        const botao = evento.target.closest("[data-acao]");
+
+        if (!botao) return;
+
+        const id = Number(botao.dataset.id);
+        const acao = botao.dataset.acao;
+
+        if (acao === "detalhes") abrirDetalhes(id);
+        if (acao === "editar") abrirEdicao(id);
+        if (acao === "status") avancarStatus(id);
+        if (acao === "excluir") solicitarExclusao(id);
+    });
+
+    elemento("conteudoDetalhes").addEventListener("click", evento => {
+        const botao = evento.target.closest("[data-acao]");
+
+        if (!botao) return;
+
+        const id = Number(botao.dataset.id);
+
+        if (botao.dataset.acao === "diagnostico") {
+            salvarDiagnostico(id);
         }
 
-    } catch (erro) {
-        console.error("Erro no cadastro:", erro);
+        if (botao.dataset.acao === "solucao") {
+            salvarSolucao(id);
+        }
+    });
 
-        mostrarNotificacao(
-            "Erro no cadastro",
-            erro.message,
+    elemento("confirmarExclusao").addEventListener(
+        "click",
+        confirmarExclusao
+    );
+
+    elemento("cancelarExclusao").addEventListener("click", () => {
+        elemento("modalExcluir").classList.remove("aberto");
+        ordemSelecionadaParaExcluir = null;
+    });
+
+    elemento("fecharDetalhes").addEventListener("click", () => {
+        elemento("modalDetalhes").classList.remove("aberto");
+    });
+
+    elemento("fecharEdicao").addEventListener("click", () => {
+        elemento("modalEdicao").classList.remove("aberto");
+    });
+
+    elemento("cancelarEdicao")?.addEventListener("click", () => {
+        elemento("modalEdicao").classList.remove("aberto");
+    });
+
+    document.addEventListener("keydown", evento => {
+        if (evento.key === "Escape") {
+            document.querySelectorAll(".modal.aberto").forEach(modal => {
+                modal.classList.remove("aberto");
+            });
+        }
+    });
+}
+
+/* =========================================
+   INICIALIZAÇÃO
+========================================= */
+
+async function iniciarSistema() {
+    configurarNavegacao();
+    configurarEventos();
+
+    try {
+        await carregarClientes();
+        await carregarTecnicos();
+        await carregarEquipamentos();
+        await carregarOrdens();
+
+        notificar("TechOS conectado à API com sucesso!");
+    } catch (erro) {
+        console.error("Erro ao iniciar o TechOS:", erro);
+
+        notificar(
+            "Não foi possível carregar os dados. Verifique se a API está ligada.",
             "erro"
         );
     }
-});
+}
 
-/* =====================================
-   INICIAR SISTEMA
-===================================== */
-
-carregarDados();
-
-renderizarOrdens();
-atualizarIndicadores();
-renderizarUsuarios();
-
-console.log("TechOS iniciado com sucesso!");
+iniciarSistema();

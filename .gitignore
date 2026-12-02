@@ -1,7 +1,28 @@
 
+# Dependências
 node_modules/
+
+# Variáveis de ambiente
 .env
 .env.local
 .env.*.local
+
+# Banco de dados local
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# Backups locais
+backup-*.json
+backup-*.patch
+
+# Logs
 npm-debug.log*
+*.log
+
+# Sistema operacional
 .DS_Store
+Thumbs.db
+
+# Editor
+.vscode/

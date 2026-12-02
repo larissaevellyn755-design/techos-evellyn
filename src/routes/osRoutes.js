@@ -5,102 +5,148 @@ import OrdemServicoController from "../controllers/OrdemServicoController.js";
 const router = express.Router();
 const controller = new OrdemServicoController();
 
-// GET - Listar todas as ordens
+// LISTAR ORDENS
 router.get("/", (req, res) => {
     try {
-        const ordens = controller.listarOrdens();
-
-        return res.status(200).json({
+        res.json({
             sucesso: true,
-            dados: ordens,
+            dados: controller.listarOrdens(),
             mensagem: "Ordens listadas com sucesso."
         });
     } catch (erro) {
-        return res.status(500).json({
+        res.status(500).json({
             sucesso: false,
-            dados: null,
             mensagem: erro.message
         });
     }
 });
 
-// POST - Cadastrar uma nova ordem
-router.post("/", (req, res) => {
+// BUSCAR ORDEM POR ID
+router.get("/:id", (req, res) => {
     try {
-        const { cliente, tecnico, descricao } = req.body;
+        const ordem = controller.buscarOrdem(req.params.id);
 
-        if (!cliente || !tecnico || !descricao) {
-            return res.status(400).json({
+        if (!ordem) {
+            return res.status(404).json({
                 sucesso: false,
-                dados: null,
-                mensagem: "Informe cliente, técnico e descrição."
+                mensagem: "Ordem não encontrada."
             });
         }
 
-        const novaOrdem = controller.criarOrdem({
-            cliente: {
-                id: Date.now(),
-                ...cliente
-            },
-            tecnico: {
-                id: Date.now() + 1,
-                ...tecnico
-            },
-            descricao
-        });
-
-        return res.status(201).json({
+        res.json({
             sucesso: true,
-            dados: novaOrdem,
+            dados: ordem
+        });
+    } catch (erro) {
+        res.status(500).json({
+            sucesso: false,
+            mensagem: erro.message
+        });
+    }
+});
+
+// CADASTRAR ORDEM
+router.post("/", (req, res) => {
+    try {
+        const ordem = controller.criarOrdem(req.body);
+
+        res.status(201).json({
+            sucesso: true,
+            dados: ordem,
             mensagem: "Ordem cadastrada com sucesso."
         });
     } catch (erro) {
-        return res.status(400).json({
+        res.status(400).json({
             sucesso: false,
-            dados: null,
             mensagem: erro.message
         });
     }
 });
 
-// PUT - Editar uma ordem
+// EDITAR ORDEM OU ATUALIZAR STATUS
 router.put("/:id", (req, res) => {
     try {
-        const { cliente, tecnico, descricao } = req.body;
+        let ordem;
 
-        const ordemAtualizada = controller.editarOrdem(
-            req.params.id,
-            { cliente, tecnico, descricao }
-        );
+        if (req.body.status) {
+            ordem = controller.atualizarStatus(
+                req.params.id,
+                req.body.status
+            );
+        } else {
+            ordem = controller.editarOrdem(
+                req.params.id,
+                req.body
+            );
+        }
 
-        return res.status(200).json({
+        res.json({
             sucesso: true,
-            dados: ordemAtualizada,
+            dados: ordem,
             mensagem: "Ordem atualizada com sucesso."
         });
     } catch (erro) {
-        return res.status(400).json({
+        res.status(400).json({
             sucesso: false,
-            dados: null,
             mensagem: erro.message
         });
     }
 });
 
-// DELETE - Excluir uma ordem
+// ATUALIZAR DIAGNÓSTICO
+router.patch("/:id/diagnostico", (req, res) => {
+    try {
+        const ordem = controller.atualizarDiagnostico(
+            req.params.id,
+            req.body.diagnostico
+        );
+
+        res.json({
+            sucesso: true,
+            dados: ordem,
+            mensagem: "Diagnóstico atualizado com sucesso."
+        });
+    } catch (erro) {
+        res.status(400).json({
+            sucesso: false,
+            mensagem: erro.message
+        });
+    }
+});
+
+// ATUALIZAR SOLUÇÃO
+router.patch("/:id/solucao", (req, res) => {
+    try {
+        const ordem = controller.atualizarSolucao(
+            req.params.id,
+            req.body.solucao
+        );
+
+        res.json({
+            sucesso: true,
+            dados: ordem,
+            mensagem: "Solução atualizada com sucesso."
+        });
+    } catch (erro) {
+        res.status(400).json({
+            sucesso: false,
+            mensagem: erro.message
+        });
+    }
+});
+
+// EXCLUIR ORDEM
 router.delete("/:id", (req, res) => {
     try {
         controller.excluirOrdem(req.params.id);
 
-        return res.status(200).json({
+        res.json({
             sucesso: true,
-            dados: null,
             mensagem: "Ordem excluída com sucesso."
         });
     } catch (erro) {
-        return res.status(404).json({
+        res.status(400).json({
             sucesso: false,
-            dados: null,
             mensagem: erro.message
         });
     }
