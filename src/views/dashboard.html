@@ -10,403 +10,390 @@
     <title>TechOS | Gestão de Ordens de Serviço</title>
 
     <link rel="stylesheet" href="../../public/css/style.css">
-
-    <!-- ESTILO DO TOASTIFY -->
-    <link
-        rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css"
-    >
+    <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
 </head>
 
 <body>
 
-    <!-- CABEÇALHO -->
-    <header class="topo">
+    <header class="cabecalho">
         <div class="logo">
-            <h1>TechOS</h1>
-            <span>Gestão de Ordens de Serviço</span>
+            <h1>Tech<span>OS</span></h1>
+            <p>Gestão de Ordens de Serviço</p>
         </div>
 
-        <nav aria-label="Navegação principal">
-            <a href="#inicio">Início</a>
-            <a href="#cadastro">Nova Ordem</a>
-            <a href="#ordens">Ordens</a>
-            <a href="#usuarios">Clientes e Técnicos</a>
-        </nav>
-
-        <div class="usuario">Administrador</div>
+        <div class="usuario-logado">
+            <span>Administrador</span>
+        </div>
     </header>
 
-    <main class="container" id="inicio">
+    <nav class="navegacao">
+        <button class="nav-link ativo" data-secao="inicio">Início</button>
+        <button class="nav-link" data-secao="clientes">Clientes</button>
+        <button class="nav-link" data-secao="tecnicos">Técnicos</button>
+        <button class="nav-link" data-secao="equipamentos">Equipamentos</button>
+        <button class="nav-link" data-secao="novaOrdem">Nova Ordem</button>
+        <button class="nav-link" data-secao="ordens">Ordens de Serviço</button>
+    </nav>
 
-        <!-- BOAS-VINDAS -->
-        <section class="boas-vindas">
-            <h2>Gestão de serviços</h2>
-            <p>
-                Organize, acompanhe e gerencie suas ordens de serviço
-                em um só lugar.
-            </p>
-        </section>
+    <main class="container">
 
-        <!-- INDICADORES -->
-        <section class="indicadores" aria-label="Indicadores das ordens">
-
-            <article class="card-indicador">
-                <h3>Total de Ordens</h3>
-                <strong id="totalOrdens">0</strong>
-            </article>
-
-            <article class="card-indicador">
-                <h3>Ordens Abertas</h3>
-                <strong id="ordensAbertas">0</strong>
-            </article>
-
-            <article class="card-indicador">
-                <h3>Em Andamento</h3>
-                <strong id="ordensAndamento">0</strong>
-            </article>
-
-            <article class="card-indicador">
-                <h3>Concluídas</h3>
-                <strong id="ordensConcluidas">0</strong>
-            </article>
-
-        </section>
-
-        <!-- CADASTRO DE ORDEM -->
-        <section class="painel" id="cadastro">
-
-            <h2>Nova Ordem de Serviço</h2>
-
-            <p class="descricao-painel">
-                Preencha os dados para registrar um novo serviço.
-            </p>
-
-            <form id="formOrdem">
-
-                <div class="campo">
-                    <label for="clienteNome">Nome do cliente</label>
-                    <input type="text" id="clienteNome"
-                        placeholder="Digite o nome do cliente" required>
-                </div>
-
-                <div class="campo">
-                    <label for="clienteEmail">E-mail do cliente</label>
-                    <input type="email" id="clienteEmail"
-                        placeholder="cliente@email.com" required>
-                </div>
-
-                <div class="campo">
-                    <label for="clienteTelefone">Telefone do cliente</label>
-                    <input type="text" id="clienteTelefone"
-                        placeholder="(00) 00000-0000" required>
-                </div>
-
-                <div class="campo">
-                    <label for="tecnicoNome">Nome do técnico</label>
-                    <input type="text" id="tecnicoNome"
-                        placeholder="Digite o nome do técnico" required>
-                </div>
-
-                <div class="campo">
-                    <label for="tecnicoEmail">E-mail do técnico</label>
-                    <input type="email" id="tecnicoEmail"
-                        placeholder="tecnico@email.com" required>
-                </div>
-
-                <div class="campo">
-                    <label for="tecnicoEspecialidade">Especialidade</label>
-                    <input type="text" id="tecnicoEspecialidade"
-                        placeholder="Ex.: Informática" required>
-                </div>
-
-                <div class="campo campo-completo">
-                    <label for="descricao">Descrição do serviço</label>
-                    <textarea id="descricao"
-                        placeholder="Descreva o serviço solicitado..."
-                        required></textarea>
-                </div>
-
-                <div class="campo-completo">
-                    <button type="submit" class="botao-principal">
-                        + Cadastrar Ordem de Serviço
-                    </button>
-                </div>
-
-            </form>
-
-        </section>
-
-        <!-- EDIÇÃO DE ORDEM -->
-        <section class="painel" id="painelEdicao" hidden>
-
-            <h2>Editar Ordem de Serviço</h2>
-
-            <p class="descricao-painel">
-                Altere os dados da ordem selecionada.
-            </p>
-
-            <form id="formEdicao">
-
-                <input type="hidden" id="edicaoId">
-
-                <div class="campo">
-                    <label for="edicaoClienteNome">Nome do cliente</label>
-                    <input type="text" id="edicaoClienteNome" required>
-                </div>
-
-                <div class="campo">
-                    <label for="edicaoClienteEmail">E-mail do cliente</label>
-                    <input type="email" id="edicaoClienteEmail" required>
-                </div>
-
-                <div class="campo">
-                    <label for="edicaoClienteTelefone">Telefone do cliente</label>
-                    <input type="text" id="edicaoClienteTelefone" required>
-                </div>
-
-                <div class="campo">
-                    <label for="edicaoTecnicoNome">Nome do técnico</label>
-                    <input type="text" id="edicaoTecnicoNome" required>
-                </div>
-
-                <div class="campo">
-                    <label for="edicaoTecnicoEmail">E-mail do técnico</label>
-                    <input type="email" id="edicaoTecnicoEmail" required>
-                </div>
-
-                <div class="campo">
-                    <label for="edicaoTecnicoEspecialidade">Especialidade</label>
-                    <input type="text" id="edicaoTecnicoEspecialidade" required>
-                </div>
-
-                <div class="campo campo-completo">
-                    <label for="edicaoDescricao">Descrição do serviço</label>
-                    <textarea id="edicaoDescricao" required></textarea>
-                </div>
-
-                <div class="campo-completo modal-acoes">
-
-                    <button type="submit" class="botao-principal">
-                        Salvar alterações
-                    </button>
-
-                    <button
-                        type="button"
-                        id="cancelarEdicao"
-                        class="botao-cancelar"
-                    >
-                        Cancelar
-                    </button>
-
-                </div>
-
-            </form>
-
-        </section>
-
-        <!-- LISTAGEM DE ORDENS -->
-        <section class="painel" id="ordens">
-
-            <h2>Ordens de Serviço</h2>
-
-            <p class="descricao-painel">
-                Acompanhe os serviços cadastrados e seus respectivos status.
-            </p>
-
-            <div class="filtros-ordens">
-
-                <div class="campo-pesquisa">
-                    <label for="pesquisaOrdem">Pesquisar ordem</label>
-
-                    <input
-                        type="search"
-                        id="pesquisaOrdem"
-                        placeholder="ID, cliente, técnico ou serviço..."
-                        aria-label="Pesquisar ordens de serviço"
-                    >
-                </div>
-
-                <div class="campo-filtro">
-                    <label for="filtroStatus">Filtrar por andamento</label>
-
-                    <select id="filtroStatus"
-                        aria-label="Filtrar ordens por status">
-
-                        <option value="TODOS">Todos os status</option>
-                        <option value="ABERTA">Abertas</option>
-                        <option value="EM ANDAMENTO">Em andamento</option>
-                        <option value="CONCLUÍDA">Concluídas</option>
-
-                    </select>
-                </div>
-
+        <!-- INÍCIO -->
+        <section id="inicio" class="secao ativa">
+            <div class="titulo-secao">
+                <h2>Painel de Controle</h2>
+                <p>Acompanhe os serviços e atividades do sistema.</p>
             </div>
 
-            <div class="tabela-container">
+            <div class="indicadores">
+                <article class="card-indicador">
+                    <span>Total de ordens</span>
+                    <strong id="totalOrdens">0</strong>
+                </article>
 
+                <article class="card-indicador">
+                    <span>Em aberto</span>
+                    <strong id="ordensAbertas">0</strong>
+                </article>
+
+                <article class="card-indicador">
+                    <span>Em andamento</span>
+                    <strong id="ordensAndamento">0</strong>
+                </article>
+
+                <article class="card-indicador">
+                    <span>Concluídas</span>
+                    <strong id="ordensConcluidas">0</strong>
+                </article>
+            </div>
+        </section>
+
+        <!-- CLIENTES -->
+        <section id="clientes" class="secao">
+            <div class="titulo-secao">
+                <h2>Cadastro de Clientes</h2>
+                <p>Cadastre e consulte os clientes da assistência.</p>
+            </div>
+
+            <form id="formCliente" class="formulario">
+                <div class="grupo-campos">
+                    <div class="campo">
+                        <label for="clienteNome">Nome completo</label>
+                        <input id="clienteNome" name="nome" type="text"
+                            placeholder="Nome do cliente" required>
+                    </div>
+
+                    <div class="campo">
+                        <label for="clienteCpfCnpj">CPF/CNPJ</label>
+                        <input id="clienteCpfCnpj" name="cpfCnpj" type="text"
+                            placeholder="CPF ou CNPJ" required>
+                    </div>
+
+                    <div class="campo">
+                        <label for="clienteTelefone">Telefone</label>
+                        <input id="clienteTelefone" name="telefone" type="tel"
+                            placeholder="(00) 00000-0000" required>
+                    </div>
+
+                    <div class="campo">
+                        <label for="clienteEmail">E-mail</label>
+                        <input id="clienteEmail" name="email" type="email"
+                            placeholder="cliente@email.com" required>
+                    </div>
+
+                    <div class="campo campo-completo">
+                        <label for="clienteEndereco">Endereço</label>
+                        <input id="clienteEndereco" name="endereco" type="text"
+                            placeholder="Endereço completo" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-principal">
+                    Cadastrar Cliente
+                </button>
+            </form>
+
+            <div class="area-listagem">
+                <h3>Clientes cadastrados</h3>
+                <div id="listaClientes" class="lista-cards"></div>
+                <p id="mensagemClientes"></p>
+            </div>
+        </section>
+
+        <!-- TÉCNICOS -->
+        <section id="tecnicos" class="secao">
+            <div class="titulo-secao">
+                <h2>Cadastro de Técnicos</h2>
+                <p>Cadastre os profissionais responsáveis pelos serviços.</p>
+            </div>
+
+            <form id="formTecnico" class="formulario">
+                <div class="grupo-campos">
+                    <div class="campo">
+                        <label for="tecnicoNome">Nome completo</label>
+                        <input id="tecnicoNome" name="nome" type="text"
+                            placeholder="Nome do técnico" required>
+                    </div>
+
+                    <div class="campo">
+                        <label for="tecnicoEmail">E-mail</label>
+                        <input id="tecnicoEmail" name="email" type="email"
+                            placeholder="tecnico@email.com" required>
+                    </div>
+
+                    <div class="campo campo-completo">
+                        <label for="tecnicoEspecialidade">Especialidade</label>
+                        <input id="tecnicoEspecialidade" name="especialidade"
+                            type="text" placeholder="Ex.: Manutenção de notebooks"
+                            required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-principal">
+                    Cadastrar Técnico
+                </button>
+            </form>
+
+            <div class="area-listagem">
+                <h3>Técnicos cadastrados</h3>
+                <div id="listaTecnicos" class="lista-cards"></div>
+                <p id="mensagemTecnicos"></p>
+            </div>
+        </section>
+
+        <!-- EQUIPAMENTOS -->
+        <section id="equipamentos" class="secao">
+            <div class="titulo-secao">
+                <h2>Cadastro de Equipamentos</h2>
+                <p>Associe cada equipamento a um cliente cadastrado.</p>
+            </div>
+
+            <form id="formEquipamento" class="formulario">
+                <div class="grupo-campos">
+                    <div class="campo campo-completo">
+                        <label for="equipamentoCliente">Cliente responsável</label>
+                        <select id="equipamentoCliente" name="clienteId" required>
+                            <option value="">Selecione um cliente</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="equipamentoTipo">Tipo</label>
+                        <input id="equipamentoTipo" name="tipo" type="text"
+                            placeholder="Notebook, celular..." required>
+                    </div>
+
+                    <div class="campo">
+                        <label for="equipamentoMarca">Marca</label>
+                        <input id="equipamentoMarca" name="marca" type="text"
+                            placeholder="Dell, Samsung..." required>
+                    </div>
+
+                    <div class="campo">
+                        <label for="equipamentoModelo">Modelo</label>
+                        <input id="equipamentoModelo" name="modelo" type="text"
+                            placeholder="Modelo do equipamento" required>
+                    </div>
+
+                    <div class="campo">
+                        <label for="equipamentoSerie">Número de série</label>
+                        <input id="equipamentoSerie" name="numeroSerie"
+                            type="text" placeholder="Número de série" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-principal">
+                    Cadastrar Equipamento
+                </button>
+            </form>
+
+            <div class="area-listagem">
+                <h3>Equipamentos cadastrados</h3>
+                <div id="listaEquipamentos" class="lista-cards"></div>
+                <p id="mensagemEquipamentos"></p>
+            </div>
+        </section>
+
+        <!-- NOVA ORDEM -->
+        <section id="novaOrdem" class="secao">
+            <div class="titulo-secao">
+                <h2>Nova Ordem de Serviço</h2>
+                <p>Vincule os cadastros existentes a uma nova ordem.</p>
+            </div>
+
+            <form id="formOrdem" class="formulario">
+                <div class="grupo-campos">
+
+                    <div class="campo">
+                        <label for="ordemCliente">Cliente</label>
+                        <select id="ordemCliente" name="clienteId" required>
+                            <option value="">Selecione um cliente</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="ordemEquipamento">Equipamento</label>
+                        <select id="ordemEquipamento" name="equipamentoId"
+                            required disabled>
+                            <option value="">Selecione primeiro um cliente</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="ordemTecnico">Técnico responsável</label>
+                        <select id="ordemTecnico" name="tecnicoId" required>
+                            <option value="">Selecione um técnico</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="ordemPrioridade">Prioridade</label>
+                        <select id="ordemPrioridade" name="prioridade" required>
+                            <option value="NORMAL">Normal</option>
+                            <option value="ALTA">Alta</option>
+                            <option value="URGENTE">Urgente</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="ordemValor">Valor do serviço (R$)</label>
+                        <input id="ordemValor" name="valor" type="number"
+                            min="0" step="0.01" value="0">
+                    </div>
+
+                    <div class="campo campo-completo">
+                        <label for="ordemDescricao">Defeito relatado</label>
+                        <textarea id="ordemDescricao" name="descricao"
+                            placeholder="Descreva o problema informado pelo cliente..."
+                            required></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-principal">
+                    Criar Ordem de Serviço
+                </button>
+            </form>
+        </section>
+
+        <!-- ORDENS -->
+        <section id="ordens" class="secao">
+            <div class="titulo-secao">
+                <h2>Ordens de Serviço</h2>
+                <p>Consulte e gerencie todas as ordens cadastradas.</p>
+            </div>
+
+            <div class="filtros">
+                <input id="pesquisaOrdem" type="search"
+                    placeholder="Pesquisar ordem, cliente ou técnico...">
+
+                <select id="filtroStatus">
+                    <option value="">Todos os status</option>
+                    <option value="ABERTA">Aberta</option>
+                    <option value="EM ANDAMENTO">Em andamento</option>
+                    <option value="CONCLUÍDA">Concluída</option>
+                </select>
+            </div>
+
+            <div class="tabela-responsiva">
                 <table>
-
                     <thead>
                         <tr>
-                            <th>ID</th>
+                            <th>Nº</th>
                             <th>Cliente</th>
+                            <th>Equipamento</th>
                             <th>Técnico</th>
-                            <th>Descrição</th>
+                            <th>Prioridade</th>
                             <th>Status</th>
                             <th>Ações</th>
                         </tr>
                     </thead>
-
                     <tbody id="tabelaOrdens"></tbody>
-
                 </table>
-
             </div>
 
-            <p
-                id="mensagemTabela"
-                class="mensagem-vazia"
-                role="status"
-                aria-live="polite"
-            >
-                Nenhuma ordem de serviço cadastrada.
-            </p>
-
-        </section>
-
-        <!-- CLIENTES E TÉCNICOS -->
-        <section class="painel" id="usuarios">
-
-            <h2>Clientes e Técnicos</h2>
-
-            <p class="descricao-painel">
-                Visualize os usuários envolvidos nas ordens de serviço.
-            </p>
-
-            <div id="listaUsuarios" class="lista-usuarios"></div>
-
-            <p id="mensagemUsuarios" class="mensagem-vazia">
-                Nenhum cliente ou técnico cadastrado.
-            </p>
-
+            <p id="mensagemTabela"></p>
         </section>
 
     </main>
 
-    <!-- RODAPÉ -->
-    <footer class="rodape">
-        <p>TechOS © 2026 - Sistema de Gestão de Ordens de Serviço</p>
-    </footer>
-
     <!-- MODAL DE DETALHES -->
-    <div
-        class="modal-overlay"
-        id="modalDetalhes"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tituloDetalhes"
-    >
-
-        <div class="modal-confirmacao modal-detalhes">
-
-            <h2 id="tituloDetalhes">Detalhes da Ordem</h2>
-
+    <div id="modalDetalhes" class="modal">
+        <div class="modal-conteudo">
+            <button id="fecharDetalhes" class="modal-fechar"
+                type="button">×</button>
+            <h2>Detalhes da Ordem</h2>
             <div id="conteudoDetalhes"></div>
-
-            <div class="modal-acoes">
-
-                <button
-                    type="button"
-                    id="fecharDetalhes"
-                    class="botao-cancelar"
-                >
-                    Fechar
-                </button>
-
-            </div>
-
         </div>
-
     </div>
 
-    <!-- NOTIFICAÇÃO -->
-    <div
-        id="notificacao"
-        class="notificacao"
-        role="status"
-        aria-live="polite"
-    >
+    <!-- MODAL DE EDIÇÃO -->
+    <div id="modalEdicao" class="modal">
+        <div class="modal-conteudo">
+            <button id="fecharEdicao" class="modal-fechar"
+                type="button">×</button>
+            <h2>Editar Ordem de Serviço</h2>
 
-        <div class="notificacao-icone" id="notificacaoIcone">
-            ✓
+            <form id="formEdicao" class="formulario">
+                <input id="edicaoId" type="hidden">
+
+                <div class="grupo-campos">
+                    <div class="campo">
+                        <label for="edicaoCliente">Cliente</label>
+                        <select id="edicaoCliente" required></select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="edicaoEquipamento">Equipamento</label>
+                        <select id="edicaoEquipamento" required></select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="edicaoTecnico">Técnico</label>
+                        <select id="edicaoTecnico" required></select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="edicaoPrioridade">Prioridade</label>
+                        <select id="edicaoPrioridade">
+                            <option value="NORMAL">Normal</option>
+                            <option value="ALTA">Alta</option>
+                            <option value="URGENTE">Urgente</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="edicaoValor">Valor (R$)</label>
+                        <input id="edicaoValor" type="number"
+                            min="0" step="0.01">
+                    </div>
+
+                    <div class="campo campo-completo">
+                        <label for="edicaoDescricao">Defeito relatado</label>
+                        <textarea id="edicaoDescricao" required></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-principal">
+                    Salvar Alterações
+                </button>
+            </form>
         </div>
-
-        <div>
-            <strong id="notificacaoTitulo">Sucesso!</strong>
-            <p id="notificacaoMensagem"></p>
-        </div>
-
-        <button
-            type="button"
-            id="fecharNotificacao"
-            class="fechar-notificacao"
-            aria-label="Fechar notificação"
-        >
-            ×
-        </button>
-
     </div>
 
     <!-- MODAL DE EXCLUSÃO -->
-    <div
-        class="modal-overlay"
-        id="modalExcluir"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tituloModal"
-        aria-describedby="textoModal"
-    >
-
-        <div class="modal-confirmacao">
-
-            <div class="modal-icone">!</div>
-
-            <h2 id="tituloModal">Excluir ordem?</h2>
-
-            <p id="textoModal">
-                Tem certeza de que deseja excluir esta ordem de serviço?
-                Esta ação não poderá ser desfeita.
-            </p>
-
-            <div class="modal-acoes">
-
-                <button
-                    type="button"
-                    id="cancelarExclusao"
-                    class="botao-cancelar"
-                >
-                    Cancelar
-                </button>
-
-                <button
-                    type="button"
-                    id="confirmarExclusao"
-                    class="botao-excluir"
-                >
-                    Excluir
-                </button>
-
+    <div id="modalExcluir" class="modal">
+        <div class="modal-conteudo">
+            <h2>Excluir Ordem</h2>
+            <p>Tem certeza de que deseja excluir esta ordem?</p>
+            <div class="acoes-modal">
+                <button id="cancelarExclusao" type="button"
+                    class="btn-secundario">Cancelar</button>
+                <button id="confirmarExclusao" type="button"
+                    class="btn-perigo">Excluir</button>
             </div>
-
         </div>
-
     </div>
 
-    <!-- BIBLIOTECA TOASTIFY -->
-    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
-
-    <!-- JAVASCRIPT DO SISTEMA -->
     <script type="module" src="../../public/js/app.js"></script>
 
 </body>

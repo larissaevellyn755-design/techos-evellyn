@@ -10,7 +10,9 @@ export default class UsuarioFactory {
                     dados.id,
                     dados.nome,
                     dados.email,
-                    dados.telefone
+                    dados.telefone,
+                    dados.cpfCnpj,
+                    dados.endereco
                 );
 
             case "tecnico":
